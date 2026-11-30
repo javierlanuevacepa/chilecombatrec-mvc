@@ -8,8 +8,10 @@ import {
   LogOut,
   Mail,
   Plus,
+  Search,
   Swords,
   Users,
+  X,
 } from "lucide-react";
 
 import Avatar from "@/components/backoffice/ui/Avatar";
@@ -104,6 +106,7 @@ export default function CoachModulo() {
   const [confirmDelete, setConfirmDelete] = useState<PendingDelete | null>(
     null
   );
+  const [filtroEstudiantes, setFiltroEstudiantes] = useState("");
 
   /* -------------- Registro del coach dentro del club ---------------------- */
   const coachActual =
@@ -159,6 +162,27 @@ export default function CoachModulo() {
       ),
     [students, misDisciplinaIds]
   );
+
+  /* ---- Filtrado por nombre, RUT o alias (client-side, dinámico) --------- */
+  const estudiantesFiltrados = useMemo(() => {
+    const q = filtroEstudiantes.trim().toLowerCase();
+    if (!q) return misEstudiantes;
+    return misEstudiantes.filter((s) => {
+      const nombre = [s.pNombre, s.sNombre, s.pApellido, s.sApellido]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      const rut = formatearRut(s.rut, s.digitoVerif)?.toLowerCase() ?? "";
+      const rutRaw = `${s.rut ?? ""}${s.digitoVerif ?? ""}`.toLowerCase();
+      const alias = (s.alias ?? "").toLowerCase();
+      return (
+        nombre.includes(q) ||
+        rut.includes(q) ||
+        rutRaw.includes(q) ||
+        alias.includes(q)
+      );
+    });
+  }, [misEstudiantes, filtroEstudiantes]);
 
   const nombreCompletoStudent = (s: Student): string =>
     [s.pNombre, s.sNombre, s.pApellido, s.sApellido]
@@ -462,6 +486,37 @@ export default function CoachModulo() {
             </Button>
           </div>
 
+          {/* Filtro por nombre / RUT / alias — solo si hay estudiantes */}
+          {misEstudiantes.length > 0 && (
+            <div className="mb-4 flex flex-wrap items-center gap-2 lg:mb-5">
+              <div className="relative min-w-[220px] flex-1">
+                <Search
+                  size={14}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[color:var(--muted)] lg:left-3 lg:h-4 lg:w-4"
+                />
+                <input
+                  type="search"
+                  value={filtroEstudiantes}
+                  onChange={(e) => setFiltroEstudiantes(e.target.value)}
+                  placeholder="Filtrar por nombre, RUT o alias…"
+                  aria-label="Filtrar estudiantes"
+                  className="w-full rounded-[2px] border border-[color:var(--control-border,#cbd5e1)] bg-white py-2 pl-8 pr-3 text-sm text-[color:var(--ink)] outline-none transition-colors focus:border-[color:var(--corner)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--corner)] lg:py-2.5 lg:pl-10 lg:pr-4 lg:text-base"
+                />
+              </div>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setFiltroEstudiantes("")}
+                disabled={!filtroEstudiantes}
+                aria-label="Borrar filtro"
+              >
+                <X size={14} aria-hidden="true" />
+                Borrar filtro
+              </Button>
+            </div>
+          )}
+
           {!studentModal && deportistasCrud.errorGuardado && (
             <p
               role="alert"
@@ -472,49 +527,56 @@ export default function CoachModulo() {
           )}
 
           {misEstudiantes.length > 0 ? (
-            <ul className="flex flex-col gap-2.5 lg:gap-3">
-              {misEstudiantes.map((s) => {
-                const nombre = nombreCompletoStudent(s);
-                const total = calcularRecordTotal(s.records);
-                const rut = formatearRut(s.rut, s.digitoVerif) ?? "Sin RUT";
-                const edad = yearsSince(s.fechaNacimiento);
-                const disciplines = s.disciplinas
-                  .map((d) => d.nombre)
-                  .join(", ");
+            estudiantesFiltrados.length > 0 ? (
+              <ul className="flex flex-col gap-2.5 lg:gap-3">
+                {estudiantesFiltrados.map((s) => {
+                  const nombre = nombreCompletoStudent(s);
+                  const total = calcularRecordTotal(s.records);
+                  const rut = formatearRut(s.rut, s.digitoVerif) ?? "Sin RUT";
+                  const edad = yearsSince(s.fechaNacimiento);
+                  const disciplines = s.disciplinas
+                    .map((d) => d.nombre)
+                    .join(", ");
 
-                return (
-                  <ListRow
-                    key={s.id}
-                    avatarText={initials(nombre)}
-                    title={nombre}
-                    subtitle={[
-                      s.alias ? `“${s.alias}”` : null,
-                      s.pesoEnKg > 0 ? formatearPeso(s.pesoEnKg) : null,
-                      edad !== null
-                        ? `${edad} ${edad === 1 ? "año" : "años"}`
-                        : null,
-                      disciplines,
-                      rut,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                    badge={
-                      s.records.length > 0 ? formatearRecord(total) : undefined
-                    }
-                    // 👇 Navega al detalle del estudiante al clickear la fila
-                    onOpen={() => router.push(studentDetailRoute(s.id))}
-                    onEdit={() => {
-                      deportistasCrud.limpiarErrorGuardado();
-                      setStudentModal(s);
-                    }}
-                    onDelete={() => {
-                      deportistasCrud.limpiarErrorGuardado();
-                      setConfirmDelete({ id: s.id, name: nombre });
-                    }}
-                  />
-                );
-              })}
-            </ul>
+                  return (
+                    <ListRow
+                      key={s.id}
+                      avatarText={initials(nombre)}
+                      title={nombre}
+                      subtitle={[
+                        s.alias ? `“${s.alias}”` : null,
+                        s.pesoEnKg > 0 ? formatearPeso(s.pesoEnKg) : null,
+                        edad !== null
+                          ? `${edad} ${edad === 1 ? "año" : "años"}`
+                          : null,
+                        disciplines,
+                        rut,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                      badge={
+                        s.records.length > 0 ? formatearRecord(total) : undefined
+                      }
+                      // 👇 Navega al detalle del estudiante al clickear la fila
+                      onOpen={() => router.push(studentDetailRoute(s.id))}
+                      onEdit={() => {
+                        deportistasCrud.limpiarErrorGuardado();
+                        setStudentModal(s);
+                      }}
+                      onDelete={() => {
+                        deportistasCrud.limpiarErrorGuardado();
+                        setConfirmDelete({ id: s.id, name: nombre });
+                      }}
+                    />
+                  );
+                })}
+              </ul>
+            ) : (
+              <EmptyState>
+                No encontramos estudiantes que coincidan con “
+                {filtroEstudiantes}”.
+              </EmptyState>
+            )
           ) : (
             <EmptyState>
               {sinDisciplinas

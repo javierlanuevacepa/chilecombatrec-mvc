@@ -17,9 +17,11 @@ import {
   Pencil,
   Phone,
   Plus,
+  Search,
   ShieldCheck,
   Swords,
   Users,
+  X,
 } from "lucide-react";
 
 import Avatar from "@/components/backoffice/ui/Avatar";
@@ -98,6 +100,17 @@ function formatDateDMY(dateStr: string | null | undefined): string | null {
   return `${m[3]}/${m[2]}/${m[1]}`;
 }
 
+/** Deja el RUT formateado (12.345.678-9) para coincidencias de búsqueda. */
+function formatearRut(
+  rut: string | null | undefined,
+  dv: string | null | undefined
+): string | null {
+  const cuerpo = (rut ?? "").replace(/\D/g, "");
+  if (!cuerpo) return null;
+  const conPuntos = cuerpo.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return dv ? `${conPuntos}-${dv.toUpperCase()}` : conPuntos;
+}
+
 /* -------------------------------------------------------------------------- */
 /* Vista de administrador de club                                              */
 /* -------------------------------------------------------------------------- */
@@ -144,12 +157,12 @@ export default function AdminClubModulo() {
   const [confirmDelete, setConfirmDelete] = useState<PendingDelete | null>(
     null
   );
+  const [filtroCoaches, setFiltroCoaches] = useState("");
+  const [filtroEstudiantes, setFiltroEstudiantes] = useState("");
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({
     coaches: null,
     students: null,
   });
-
-  
 
 
   /* -------------------- Coaches desde el club ----------------------------- */
@@ -200,6 +213,46 @@ export default function AdminClubModulo() {
       };
     });
   }, [club]);
+
+  /* --------------- Coaches filtrados: nombre, correo o teléfono ---------- */
+  const coachesFiltrados = useMemo(() => {
+    const q = filtroCoaches.trim().toLowerCase();
+    if (!q) return coaches;
+    return coaches.filter((c) => {
+      const nombre = c.name.toLowerCase();
+      const email = (c.email ?? "").toLowerCase();
+      const phone = (c.phone ?? "").toLowerCase();
+      const phoneDigits = phone.replace(/\D/g, "");
+      const qDigits = q.replace(/\D/g, "");
+      return (
+        nombre.includes(q) ||
+        email.includes(q) ||
+        phone.includes(q) ||
+        (qDigits.length > 0 && phoneDigits.includes(qDigits))
+      );
+    });
+  }, [coaches, filtroCoaches]);
+
+  /* --------------- Estudiantes filtrados: nombre, RUT o alias ------------ */
+  const estudiantesFiltrados = useMemo(() => {
+    const q = filtroEstudiantes.trim().toLowerCase();
+    if (!q) return students;
+    return students.filter((s) => {
+      const nombre = [s.pNombre, s.sNombre, s.pApellido, s.sApellido]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      const rut = formatearRut(s.rut, s.digitoVerif)?.toLowerCase() ?? "";
+      const rutRaw = `${s.rut ?? ""}${s.digitoVerif ?? ""}`.toLowerCase();
+      const alias = (s.alias ?? "").toLowerCase();
+      return (
+        nombre.includes(q) ||
+        rut.includes(q) ||
+        rutRaw.includes(q) ||
+        alias.includes(q)
+      );
+    });
+  }, [students, filtroEstudiantes]);
 
   /* --------------- Nombre completo + record total para la lista ---------- */
   const nombreCompletoStudent = (s: Student): string =>
@@ -592,29 +645,66 @@ const saveTeam = (input: TeamInput) => {
               </Button>
             </div>
 
-            {coaches.length > 0 ? (
-              <ul className="flex flex-col gap-2.5 lg:gap-3">
-                {coaches.map((c) => (
-                  <ListRow
-                    key={c.id}
-                    avatarText={initials(c.name)}
-                    title={c.name}
-                    subtitle={c.email}
-                    badge={nombresDisciplinas(c.disciplinas) || undefined}
-                    onEdit={() => {
-                      coachesCrud.limpiarErrorGuardado();
-                      setCoachModal(c);
-                    }}
-                    onDelete={() =>
-                      setConfirmDelete({
-                        type: "coach",
-                        id: c.id,
-                        name: c.name,
-                      })
-                    }
+            {/* Filtro de coaches por nombre, correo o teléfono */}
+            {coaches.length > 0 && (
+              <div className="mb-4 flex flex-wrap items-center gap-2 lg:mb-5">
+                <div className="relative min-w-[220px] flex-1">
+                  <Search
+                    size={14}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[color:var(--muted)] lg:left-3 lg:h-4 lg:w-4"
                   />
-                ))}
-              </ul>
+                  <input
+                    type="search"
+                    value={filtroCoaches}
+                    onChange={(e) => setFiltroCoaches(e.target.value)}
+                    placeholder="Filtrar por nombre, correo o teléfono…"
+                    aria-label="Filtrar coaches"
+                    className="w-full rounded-[2px] border border-[color:var(--control-border,#cbd5e1)] bg-white py-2 pl-8 pr-3 text-sm text-[color:var(--ink)] outline-none transition-colors focus:border-[color:var(--corner)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--corner)] lg:py-2.5 lg:pl-10 lg:pr-4 lg:text-base"
+                  />
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setFiltroCoaches("")}
+                  disabled={!filtroCoaches}
+                  aria-label="Borrar filtro de coaches"
+                >
+                  <X size={14} aria-hidden="true" />
+                  Borrar filtro
+                </Button>
+              </div>
+            )}
+
+            {coaches.length > 0 ? (
+              coachesFiltrados.length > 0 ? (
+                <ul className="flex flex-col gap-2.5 lg:gap-3">
+                  {coachesFiltrados.map((c) => (
+                    <ListRow
+                      key={c.id}
+                      avatarText={initials(c.name)}
+                      title={c.name}
+                      subtitle={c.email}
+                      badge={nombresDisciplinas(c.disciplinas) || undefined}
+                      onEdit={() => {
+                        coachesCrud.limpiarErrorGuardado();
+                        setCoachModal(c);
+                      }}
+                      onDelete={() =>
+                        setConfirmDelete({
+                          type: "coach",
+                          id: c.id,
+                          name: c.name,
+                        })
+                      }
+                    />
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState>
+                  No encontramos coaches que coincidan con “{filtroCoaches}”.
+                </EmptyState>
+              )
             ) : (
               <EmptyState>
                 Aún no hay coaches registrados. Agrega el primero con Nuevo
@@ -648,45 +738,84 @@ const saveTeam = (input: TeamInput) => {
                 Nuevo estudiante
               </Button>
             </div>
+
+            {/* Filtro de estudiantes por nombre, RUT o alias */}
+            {students.length > 0 && (
+              <div className="mb-4 flex flex-wrap items-center gap-2 lg:mb-5">
+                <div className="relative min-w-[220px] flex-1">
+                  <Search
+                    size={14}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-[color:var(--muted)] lg:left-3 lg:h-4 lg:w-4"
+                  />
+                  <input
+                    type="search"
+                    value={filtroEstudiantes}
+                    onChange={(e) => setFiltroEstudiantes(e.target.value)}
+                    placeholder="Filtrar por nombre, RUT o alias…"
+                    aria-label="Filtrar estudiantes"
+                    className="w-full rounded-[2px] border border-[color:var(--control-border,#cbd5e1)] bg-white py-2 pl-8 pr-3 text-sm text-[color:var(--ink)] outline-none transition-colors focus:border-[color:var(--corner)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[color:var(--corner)] lg:py-2.5 lg:pl-10 lg:pr-4 lg:text-base"
+                  />
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setFiltroEstudiantes("")}
+                  disabled={!filtroEstudiantes}
+                  aria-label="Borrar filtro de estudiantes"
+                >
+                  <X size={14} aria-hidden="true" />
+                  Borrar filtro
+                </Button>
+              </div>
+            )}
+
             {students.length > 0 ? (
-              <ul className="flex flex-col gap-2.5 lg:gap-3">
-                {students.map((s) => {
-                  const nombre = nombreCompletoStudent(s);
-                  const total = recordTotalStudent(s);
-                  const rut = s.rut
-                    ? `${s.rut}${s.digitoVerif ? "-" + s.digitoVerif : ""}`
-                    : "Sin RUT";
-                  const disciplines = s.disciplinas
-                    .map((d) => d.nombre)
-                    .join(", ");
-                  return (
-                    <ListRow
-                      key={s.id}
-                      avatarText={initials(nombre)}
-                      title={nombre}
-                      subtitle={[rut, disciplines]
-                        .filter(Boolean)
-                        .join(" · ")}
-                      badge={
-                        s.records.length > 0
-                          ? formatearRecord(total)
-                          : undefined
-                      }
-                      onEdit={() => {
-                        deportistasCrud.limpiarErrorGuardado();
-                        setStudentModal(s);
-                      }}
-                      onDelete={() =>
-                        setConfirmDelete({
-                          type: "student",
-                          id: s.id,
-                          name: nombre,
-                        })
-                      }
-                    />
-                  );
-                })}
-              </ul>
+              estudiantesFiltrados.length > 0 ? (
+                <ul className="flex flex-col gap-2.5 lg:gap-3">
+                  {estudiantesFiltrados.map((s) => {
+                    const nombre = nombreCompletoStudent(s);
+                    const total = recordTotalStudent(s);
+                    const rut = s.rut
+                      ? `${s.rut}${s.digitoVerif ? "-" + s.digitoVerif : ""}`
+                      : "Sin RUT";
+                    const disciplines = s.disciplinas
+                      .map((d) => d.nombre)
+                      .join(", ");
+                    return (
+                      <ListRow
+                        key={s.id}
+                        avatarText={initials(nombre)}
+                        title={nombre}
+                        subtitle={[rut, disciplines]
+                          .filter(Boolean)
+                          .join(" · ")}
+                        badge={
+                          s.records.length > 0
+                            ? formatearRecord(total)
+                            : undefined
+                        }
+                        onEdit={() => {
+                          deportistasCrud.limpiarErrorGuardado();
+                          setStudentModal(s);
+                        }}
+                        onDelete={() =>
+                          setConfirmDelete({
+                            type: "student",
+                            id: s.id,
+                            name: nombre,
+                          })
+                        }
+                      />
+                    );
+                  })}
+                </ul>
+              ) : (
+                <EmptyState>
+                  No encontramos estudiantes que coincidan con “
+                  {filtroEstudiantes}”.
+                </EmptyState>
+              )
             ) : (
               <EmptyState>
                 Aún no hay estudiantes registrados. Agrega el primero con Nuevo

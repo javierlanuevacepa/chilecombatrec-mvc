@@ -66,6 +66,18 @@ function calcularDv(cuerpo: string): string {
 }
 
 /**
+ * Fecha de hoy en formato YYYY-MM-DD (local, no UTC).
+ * Se usa como `max` del input de fecha y para la validación del submit.
+ */
+function hoyISO(): string {
+  const d = new Date();
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+/**
  * Nacionalidades de Sudamérica. Solo es una ayuda del front:
  * al backend siempre se envía como texto libre (columna VARCHAR).
  */
@@ -339,6 +351,11 @@ export default function StudentForm({
       return setError("Escribe la nacionalidad.");
     if (!form.fechaNacimiento)
       return setError("Ingresa la fecha de nacimiento.");
+    if (form.fechaNacimiento > hoyISO()) {
+      setError("La fecha de nacimiento no puede ser futura.");
+      document.getElementById(`${uid}-fn`)?.focus();
+      return;
+    }
     if (!form.pesoEnKg) return setError("Ingresa el peso.");
 
     const peso = Number(form.pesoEnKg);
@@ -532,6 +549,7 @@ export default function StudentForm({
             type="date"
             value={form.fechaNacimiento}
             onChange={setText("fechaNacimiento")}
+            max={hoyISO()}
           />
         </Field>
         <Field label="Género" htmlFor={`${uid}-gen`}>
