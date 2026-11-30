@@ -435,9 +435,7 @@ export default function EstudianteDetalleModulo() {
               <Users size={14} aria-hidden="true" />
               {club.nombre}
             </p>
-            <p className="mt-2 flex items-center gap-1.5 text-sm text-[color:var(--muted)] lg:text-base">
-              Codigo de deportista: {student.codigo_interno}
-            </p>
+            
           </div>
         </section>
 
@@ -500,14 +498,14 @@ export default function EstudianteDetalleModulo() {
                   htmlFor={`${uid}-busqueda`}
                   className="cursor-pointer text-[15px] font-medium lg:text-base"
                 >
-                  Aparecer en algoritmos de búsqueda de combate y ranking
+                  Aparecer en algoritmos de búsqueda de combate
                 </label>
                 <p
                   id={`${uid}-busqueda-desc`}
                   className="mt-0.5 text-[13px] text-[color:var(--muted)] lg:max-w-[720px] lg:text-sm"
                 >
                   Si está activado, el deportista puede ser considerado en la
-                  búsqueda de rivales para combates y aparecer en el ranking.
+                  búsqueda de rivales para combates.
                 </p>
 
                 {!busquedaDisponible && (
