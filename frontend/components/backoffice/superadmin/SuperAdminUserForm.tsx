@@ -57,9 +57,16 @@ export default function SuperAdminUserForm({
   const uid = useId();
   const isEdit = Boolean(initial);
 
+  // 👈 CORREGIDO: `SuperAdminUser` no tiene `clubUuid`; el club asociado
+  // vive en `clubes` (array, hoy 0 o 1 elemento según el comentario del tipo).
+  const initialClubUuid = initial?.clubes?.[0]?.uuid ?? null;
+
   const clubActual = useMemo(
-    () => (initial?.clubUuid ? clubes.find((c) => c.uuid === initial.clubUuid) ?? null : null),
-    [initial, clubes]
+    () =>
+      initialClubUuid
+        ? clubes.find((c) => c.uuid === initialClubUuid) ?? null
+        : null,
+    [initialClubUuid, clubes]
   );
 
   /* ---- User ---- */
@@ -83,8 +90,9 @@ export default function SuperAdminUserForm({
   const [clubComuna, setClubComuna] = useState(clubActual?.comuna ?? "");
 
   /* ---- Club (COACH_CLUB) ---- */
+  // 👈 CORREGIDO: `initial.clubUuid` → `initialClubUuid` (derivado de `clubes`)
   const [existingClubUuid, setExistingClubUuid] = useState(
-    initial?.rol === "COACH_CLUB" && initial.clubUuid ? initial.clubUuid : ""
+    initial?.rol === "COACH_CLUB" && initialClubUuid ? initialClubUuid : ""
   );
 
   const [error, setError] = useState<string | null>(null);
@@ -143,8 +151,9 @@ export default function SuperAdminUserForm({
             }
           : null;
 
+      // 👈 CORREGIDO: `id` → `uuid` (es el campo real de `SuperAdminUserDraft`)
       void onSave({
-        id: initial?.id,
+        uuid: initial?.uuid,
         nombre: nombre.trim(),
         email: email.trim().toLowerCase(),
         password: password || undefined,
