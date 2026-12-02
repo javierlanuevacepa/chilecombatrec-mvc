@@ -1,7 +1,7 @@
 services:
 
   db:
-    image: mysql:8.0
+    image: mysql:8.0.36
     platform: linux/amd64
     container_name: chilecombatrec_db
     restart: unless-stopped
@@ -25,6 +25,8 @@ services:
       dockerfile: backend/Dockerfile
     container_name: chilecombatrec_backend
     restart: unless-stopped
+    env_file:
+      - ./backend/.env
     environment:
       DB_HOST: db
       DB_PORT: 3306

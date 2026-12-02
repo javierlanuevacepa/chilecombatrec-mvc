@@ -1,6 +1,5 @@
 require("dotenv").config();
 
-const path = require("path");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -10,7 +9,7 @@ const pool = require("./config/db");
 const manejadorErrores = require("./middlewares/manejadorErrores");
 
 // =====================================================
-// ROUTES 
+// ROUTES
 // =====================================================
 const usuariosRoutes = require("./routes/usuarios.routes");
 const coachesRoutes = require("./routes/coaches.routes");
@@ -20,8 +19,6 @@ const disciplinasRoutes = require("./routes/disciplinas.routes");
 const superadminRoutes = require("./routes/superadmin.routes");
 const busquedaCombateRoutes = require("./routes/busqueda.combate.routes");
 
-
-
 // =====================================================
 // CONFIG
 // =====================================================
@@ -30,7 +27,6 @@ const app = express();
 
 const PUERTO = process.env.PORT || 4000;
 const VERSION = process.env.API_VERSION || "v1";
-const SERVIR_FRONTEND = process.env.NODE_ENV === "production";
 
 // =====================================================
 // START
@@ -41,26 +37,12 @@ async function iniciar() {
   await pool.query("SELECT 1");
   console.log("Conectado a MySQL");
 
-  // Solo en producción: Next se sirve desde este mismo Express
-  let handle = null;
-
-  if (SERVIR_FRONTEND) {
-    const next = require("next");
-    const nextApp = next({
-      dev: false,
-      dir: path.resolve(__dirname, "../../frontend"),
-    });
-    await nextApp.prepare();
-    handle = nextApp.getRequestHandler();
-  }
-
   // ===================================================
   // MIDDLEWARES
   // ===================================================
 
   app.use(
     helmet({
-      // Next.js necesita ejecutar scripts generados por el framework
       contentSecurityPolicy: false,
     })
   );
@@ -78,27 +60,18 @@ async function iniciar() {
   // API ROUTES
   // ===================================================
 
-   app.use(`/api/${VERSION}/usuarios`, usuariosRoutes);
-   app.use(`/api/${VERSION}/coaches`, coachesRoutes);
-   app.use(`/api/${VERSION}/deportistas`, deportistasRoutes);
-   app.use(`/api/${VERSION}/clubes`,      clubesRoutes);
-   app.use(`/api/${VERSION}/disciplinas`, disciplinasRoutes);
-   app.use(`/api/${VERSION}/superadmin`, superadminRoutes);
-   app.use(`/api/${VERSION}/busqueda-combate`, busquedaCombateRoutes);
+  app.use(`/api/${VERSION}/usuarios`, usuariosRoutes);
+  app.use(`/api/${VERSION}/coaches`, coachesRoutes);
+  app.use(`/api/${VERSION}/deportistas`, deportistasRoutes);
+  app.use(`/api/${VERSION}/clubes`, clubesRoutes);
+  app.use(`/api/${VERSION}/disciplinas`, disciplinasRoutes);
+  app.use(`/api/${VERSION}/superadmin`, superadminRoutes);
+  app.use(`/api/${VERSION}/busqueda-combate`, busquedaCombateRoutes);
 
-
-  // Cualquier /api que no exista responde JSON (no cae en Next)
+  // Cualquier /api que no exista responde JSON
   app.use("/api", (req, res) => {
     res.status(404).json({ ok: false, mensaje: "Ruta no encontrada" });
   });
-
-  // ===================================================
-  // NEXT.JS (solo producción)
-  // ===================================================
-
-  if (handle) {
-    app.use((req, res) => handle(req, res));
-  }
 
   // ===================================================
   // ERROR HANDLER
